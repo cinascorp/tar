@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>T∆R — 3D Flight View</title>
+<script async src="https://maps.googleapis.com/maps/api/js?key=AIzaSyA6myHzS10YXdcazAFalmXvDkrYCp5cLc8&v=beta&libraries=maps3d"></script>
+<style>
+* { margin:0; padding:0; box-sizing:border-box; }
+html, body { width:100%; height:100%; overflow:hidden; background:#000; font-family:'Segoe UI',Tahoma,sans-serif; color:#e8f4ff; }
+gmp-map-3d { position:absolute; inset:0; }
+#hud { position:fixed; top:10px; left:10px; z-index:100; background:rgba(10,22,32,0.92); border:1.5px solid #00f3ff; border-radius:8px; padding:12px 18px; font-size:0.82rem; backdrop-filter:blur(8px); box-shadow:0 0 20px rgba(0,243,255,0.3); min-width:300px; }
+#hud h2 { color:#00f3ff; font-size:1.15rem; margin-bottom:8px; letter-spacing:1px; text-shadow:0 0 12px rgba(0,243,255,0.5); }
+#hud .row { display:flex; justify-content:space-between; margin:3px 0; gap:1rem; }
+#hud .lbl { color:#7fa9c9; }
+#hud .val { color:#00f3ff; font-weight:700; font-family:'JetBrains Mono',monospace; }
+#hud .src { color:#FFA500; font-size:0.72rem; margin-top:8px; padding-top:6px; border-top:1px solid rgba(255,165,0,0.2); }
+#model-select { position:fixed; top:10px; left:50%; transform:translateX(-50%); z-index:100; background:rgba(10,22,32,0.92); border:1px solid #3a5a70; border-radius:6px; padding:6px 12px; font-size:0.78rem; display:flex; gap:10px; align-items:center; }
+#model-select select { background:#15252f; border:1px solid #3a5a70; color:#00f3ff; padding:3px 8px; border-radius:4px; font-size:0.78rem; cursor:pointer; }
+#model-select span { color:#7fa9c9; }
+#follow-toggle { position:fixed; top:60px; left:50%; transform:translateX(-50%); z-index:100; background:rgba(10,22,32,0.92); border:1px solid #d4af37; border-radius:6px; padding:6px 14px; font-size:0.78rem; color:#d4af37; cursor:pointer; font-weight:600; }
+#follow-toggle.active { background:rgba(212,175,55,0.15); box-shadow:0 0 12px rgba(212,175,55,0.3); }
+#back-btn { position:fixed; top:10px; right:10px; z-index:100; background:rgba(10,22,32,0.92); border:1.5px solid #d4af37; border-radius:50%; width:44px; height:44px; display:flex; align-items:center; justify-content:center; cursor:pointer; color:#d4af37; font-size:1.3rem; font-weight:700; backdrop-filter:blur(8px); }
+#back-btn:hover { box-shadow:0 0 14px #d4af37; }
+#hint { position:fixed; bottom:10px; left:50%; transform:translateX(-50%); z-index:100; background:rgba(10,22,32,0.85); border:1px solid #3a5a70; border-radius:6px; padding:8px 14px; font-size:0.72rem; color:#7fa9c9; }
+#loading { position:fixed; inset:0; z-index:200; background:radial-gradient(circle at 50% 40%, #04141d 0%, #000 70%); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1rem; transition:opacity 0.8s; }
+#loading.hide { opacity:0; pointer-events:none; }
+#loading .radar { width:100px; height:100px; border-radius:50%; border:2px solid #00f3ff; box-shadow:0 0 24px rgba(0,243,255,0.4), inset 0 0 24px rgba(0,243,255,0.15); position:relative; overflow:hidden; }
+#loading .radar::before { content:''; position:absolute; inset:0; background:conic-gradient(from 0deg, rgba(0,243,255,0.55), transparent 70deg); animation:spin 1.6s linear infinite; }
+@keyframes spin { to { transform:rotate(360deg); } }
+#loading h1 { color:#00f3ff; font-size:2.2rem; letter-spacing:8px; text-shadow:0 0 24px var(--accent); }
+#loading .status { color:#7fa9c9; font-size:0.78rem; font-family:monospace; }
+</style>
+</head>
+<body>
+<gmp-map-3d id="map"></gmp-map-3d>
+
+<div id="hud">
+  <h2 id="hud-cs">T∆R 3D</h2>
+  <div class="row"><span class="lbl">Hex</span><span class="val" id="hud-hex">—</span></div>
+  <div class="row"><span class="lbl">Lat</span><span class="val" id="hud-lat">—</span></div>
+  <div class="row"><span class="lbl">Lon</span><span class="val" id="hud-lon">—</span></div>
+  <div class="row"><span class="lbl">Altitude</span><span class="val" id="hud-alt">—</span></div>
+  <div class="row"><span class="lbl">Heading</span><span class="val" id="hud-hdg">—</span></div>
+  <div class="row"><span class="lbl">Speed</span><span class="val" id="hud-spd">—</span></div>
+  <div class="src" id="hud-src">—</div>
+</div>
+
+<div id="model-select">
+  <span>Model:</span>
+  <select id="model-url">
+    <option value="https://maps-docs-team.web.app/assets/windmill.glb">Wind Turbine (Google demo, 78KB)</option>
+    <option value="https://docs-media.maptiler.com/docs/models/plane_a340.glb">Airbus A340 (6MB)</option>
+  </select>
+</div>
+
+<button id="follow-toggle" class="active">Follow Heading: ON</button>
+<button id="back-btn" title="Back">✕</button>
+
+<div id="hint">Drag to orbit · Scroll to zoom · Right-drag to tilt</div>
+
+<div id="loading">
+  <div class="radar"></div>
+  <h1>T∆R</h1>
+  <div class="status" id="load-status">INITIALIZING 3D MAP…</div>
+</div>
+
+<script>
+(async function(){
+  const params = new URLSearchParams(location.search);
+  const hex = (params.get('hex') || '').toLowerCase();
+  const modelParam = params.get('model');
+
+  // ---- Wait for Google Maps API to load ----
+  await new Promise(resolve => {
+    const t = setInterval(() => {
+      if (window.google && google.maps) { clearInterval(t); resolve(); }
+    }, 30);
+  });
+
+  const { Map3DElement, Model3DElement } = await google.maps.importLibrary("maps3d");
+  const mapEl = document.getElementById('map');
+
+  // ---- Camera defaults ----
+  mapEl.range = 2500;
+  mapEl.tilt = 60;
+  mapEl.heading = 0;
+
+  // ---- Model management ----
+  const modelSelect = document.getElementById('model-url');
+  if (modelParam) {
+    const opt = document.createElement('option');
+    opt.value = modelParam; opt.textContent = 'Custom (' + modelParam.split('/').pop() + ')';
+    modelSelect.appendChild(opt);
+    modelSelect.value = modelParam;
+  }
+  let model = null;
+  function loadModel(url) {
+    if (model) try { model.remove(); } catch(e){}
+    model = new Model3DElement({ src: url, scale: 1 });
+    mapEl.appendChild(model);
+    if (flight) applyFlight();
+  }
+  loadModel(modelSelect.value);
+  modelSelect.addEventListener('change', () => loadModel(modelSelect.value));
+
+  // ---- Flight state ----
+  let flight = null;
+
+  // Initial data from TAR popup URL params (lat/lon/alt/hdg/spd in km/h)
+  const pLat = parseFloat(params.get('lat'));
+  const pLon = parseFloat(params.get('lon'));
+  const pAlt = parseFloat(params.get('alt'));
+  const pHdg = parseFloat(params.get('hdg'));
+  const pSpd = parseFloat(params.get('spd'));
+  if (!isNaN(pLat) && !isNaN(pLon)) {
+    flight = {
+      hex, callsign: params.get('cs') || hex,
+      lat: pLat, lon: pLon,
+      alt_m: isNaN(pAlt) ? 3000 : pAlt,
+      heading: isNaN(pHdg) ? 0 : pHdg,
+      spd_ms: isNaN(pSpd) ? 200 : pSpd / 3.6,
+      ts: Date.now(), src: 'TAR popup (snapshot)'
+    };
+  }
+
+  // ---- Fetch live data from adsb.lol ----
+  async function fetchLive() {
+    if (!hex) return false;
+    try {
+      const r = await fetch('https://api.adsb.lol/v2/ics/' + hex, { cache: 'no-store' });
+      if (!r.ok) return false;
+      const j = await r.json();
+      if (j && j.ac && j.ac.length) {
+        const a = j.ac[0];
+        const altFt = typeof a.alt_baro === 'number' ? a.alt_baro : (parseInt(a.alt_baro) || 0);
+        flight = {
+          hex: a.hex || hex,
+          callsign: (a.flight || '').trim() || hex,
+          lat: a.lat, lon: a.lon,
+          alt_m: altFt * 0.3048,
+          heading: a.track || 0,
+          spd_ms: a.gs ? a.gs / 1.94384 : 0,
+          ts: Date.now(), src: 'adsb.lol LIVE'
+        };
+        return true;
+      }
+    } catch(e) {}
+    return false;
+  }
+
+  // If no URL data, fetch from adsb.lol
+  if (!flight) {
+    document.getElementById('load-status').textContent = 'FETCHING FLIGHT ' + hex.toUpperCase() + '…';
+    const ok = await fetchLive();
+    if (!ok) {
+      flight = {
+        hex: hex || 'DEMO',
+        callsign: hex || 'T∆R DEMO',
+        lat: 35.6892, lon: 51.3890, alt_m: 3000, heading: 45, spd_ms: 220,
+        ts: Date.now(), src: 'DEMO MODE — aircraft not in adsb.lol feed'
+      };
+    }
+  } else {
+    fetchLive(); // try refresh in background
+  }
+
+  // ---- Apply flight to model + camera ----
+  let followHeading = true;
+  function applyFlight() {
+    if (!flight || !model) return;
+    model.location = { lat: flight.lat, lng: flight.lon, altitude: flight.alt_m };
+    model.orientation = { heading: flight.heading, tilt: 0, roll: 0 };
+    mapEl.center = { lat: flight.lat, lng: flight.lon, altitude: flight.alt_m };
+    if (followHeading) mapEl.heading = flight.heading;
+  }
+  applyFlight();
+
+  // ---- Follow-heading toggle ----
+  const followBtn = document.getElementById('follow-toggle');
+  followBtn.addEventListener('click', () => {
+    followHeading = !followHeading;
+    followBtn.textContent = 'Follow Heading: ' + (followHeading ? 'ON' : 'OFF');
+    followBtn.classList.toggle('active', followHeading);
+  });
+
+  // ---- Dead-reckon animation loop ----
+  let lastTs = Date.now();
+  function animate() {
+    requestAnimationFrame(animate);
+    if (!flight) return;
+    const now = Date.now();
+    const dt = Math.min(2, (now - lastTs) / 1000);
+    lastTs = now;
+    const dist = flight.spd_ms * dt;
+    const R = 6378137;
+    const hrad = flight.heading * Math.PI / 180;
+    const cosLat = Math.cos(flight.lat * Math.PI / 180);
+    flight.lat += (dist * Math.cos(hrad) / R) * 180 / Math.PI;
+    flight.lon += (dist * Math.sin(hrad) / (R * Math.max(0.01, cosLat))) * 180 / Math.PI;
+    applyFlight();
+    updateHud();
+  }
+
+  function updateHud() {
+    if (!flight) return;
+    document.getElementById('hud-cs').textContent = flight.callsign;
+    document.getElementById('hud-hex').textContent = flight.hex.toUpperCase();
+    document.getElementById('hud-lat').textContent = flight.lat.toFixed(5);
+    document.getElementById('hud-lon').textContent = flight.lon.toFixed(5);
+    document.getElementById('hud-alt').textContent = Math.round(flight.alt_m) + ' m (' + Math.round(flight.alt_m / 0.3048) + ' ft)';
+    document.getElementById('hud-hdg').textContent = Math.round(flight.heading) + '°';
+    document.getElementById('hud-spd').textContent = Math.round(flight.spd_ms * 3.6) + ' km/h';
+    document.getElementById('hud-src').textContent = flight.src;
+  }
+  updateHud();
+  animate();
+
+  // ---- Poll adsb.lol every 5s for live updates ----
+  setInterval(() => fetchLive().then(ok => { if (ok) applyFlight(); }), 5000);
+
+  // ---- UI ----
+  document.getElementById('back-btn').addEventListener('click', () => window.close());
+  setTimeout(() => document.getElementById('loading').classList.add('hide'), 900);
+})();
+</script>
+</body>
+</html>
