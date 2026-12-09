@@ -28,8 +28,9 @@ gmp-map-3d { position:absolute; inset:0; }
 #loading .radar { width:100px; height:100px; border-radius:50%; border:2px solid #00f3ff; box-shadow:0 0 24px rgba(0,243,255,0.4), inset 0 0 24px rgba(0,243,255,0.15); position:relative; overflow:hidden; }
 #loading .radar::before { content:''; position:absolute; inset:0; background:conic-gradient(from 0deg, rgba(0,243,255,0.55), transparent 70deg); animation:spin 1.6s linear infinite; }
 @keyframes spin { to { transform:rotate(360deg); } }
-#loading h1 { color:#00f3ff; font-size:2.2rem; letter-spacing:8px; text-shadow:0 0 24px var(--accent); }
+#loading h1 { color:#00f3ff; font-size:2.2rem; letter-spacing:8px; text-shadow:0 0 24px #00f3ff; }
 #loading .status { color:#7fa9c9; font-size:0.78rem; font-family:monospace; }
+#api-error { position:fixed; bottom:60px; left:50%; transform:translateX(-50%); z-index:150; background:rgba(255,42,42,0.15); border:1.5px solid #ff2a2a; border-radius:8px; padding:12px 20px; color:#ff7a7a; font-size:0.82rem; max-width:500px; text-align:center; display:none; }
 </style>
 </head>
 <body>
@@ -59,6 +60,8 @@ gmp-map-3d { position:absolute; inset:0; }
 
 <div id="hint">Drag to orbit · Scroll to zoom · Right-drag to tilt</div>
 
+<div id="api-error"></div>
+
 <div id="loading">
   <div class="radar"></div>
   <h1>T∆R</h1>
@@ -71,20 +74,48 @@ gmp-map-3d { position:absolute; inset:0; }
   const hex = (params.get('hex') || '').toLowerCase();
   const modelParam = params.get('model');
 
-  // ---- Wait for Google Maps API to load ----
+  // ---- State (declared early to avoid TDZ) ----
+  let flight = null;
+  let model = null;
+  let followHeading = true;
+  const mapEl = document.getElementById('map');
+  const apiErr = document.getElementById('api-error');
+
+  // ---- Wait for Google Maps API ----
   await new Promise(resolve => {
     const t = setInterval(() => {
       if (window.google && google.maps) { clearInterval(t); resolve(); }
     }, 30);
   });
 
-  const { Map3DElement, Model3DElement } = await google.maps.importLibrary("maps3d");
-  const mapEl = document.getElementById('map');
+  let Map3DElement, Model3DElement;
+  try {
+    ({ Map3DElement, Model3DElement } = await google.maps.importLibrary("maps3d"));
+  } catch(e) {
+    apiErr.textContent = 'Google Maps 3D library failed to load. Check your API key and domain authorization.';
+    apiErr.style.display = 'block';
+    return;
+  }
+  if (!Map3DElement || !Model3DElement) {
+    apiErr.textContent = 'Maps 3D API not available — RefererNotAllowedMapError. Authorize this domain in Google Cloud Console → APIs & Services → Credentials → your key → Application restrictions.';
+    apiErr.style.display = 'block';
+    document.getElementById('loading').classList.add('hide');
+    return;
+  }
 
   // ---- Camera defaults ----
   mapEl.range = 2500;
   mapEl.tilt = 60;
   mapEl.heading = 0;
+
+  // ---- Apply flight to model + camera ----
+  function applyFlight() {
+    if (!flight || !model) return;
+    model.location = { lat: flight.lat, lng: flight.lon, altitude: flight.alt_m };
+    model.orientation = { heading: flight.heading, tilt: 0, roll: 0 };
+    mapEl.center = { lat: flight.lat, lng: flight.lon, altitude: flight.alt_m };
+    if (followHeading) mapEl.heading = flight.heading;
+  }
 
   // ---- Model management ----
   const modelSelect = document.getElementById('model-url');
@@ -94,7 +125,6 @@ gmp-map-3d { position:absolute; inset:0; }
     modelSelect.appendChild(opt);
     modelSelect.value = modelParam;
   }
-  let model = null;
   function loadModel(url) {
     if (model) try { model.remove(); } catch(e){}
     model = new Model3DElement({ src: url, scale: 1 });
@@ -103,26 +133,6 @@ gmp-map-3d { position:absolute; inset:0; }
   }
   loadModel(modelSelect.value);
   modelSelect.addEventListener('change', () => loadModel(modelSelect.value));
-
-  // ---- Flight state ----
-  let flight = null;
-
-  // Initial data from TAR popup URL params (lat/lon/alt/hdg/spd in km/h)
-  const pLat = parseFloat(params.get('lat'));
-  const pLon = parseFloat(params.get('lon'));
-  const pAlt = parseFloat(params.get('alt'));
-  const pHdg = parseFloat(params.get('hdg'));
-  const pSpd = parseFloat(params.get('spd'));
-  if (!isNaN(pLat) && !isNaN(pLon)) {
-    flight = {
-      hex, callsign: params.get('cs') || hex,
-      lat: pLat, lon: pLon,
-      alt_m: isNaN(pAlt) ? 3000 : pAlt,
-      heading: isNaN(pHdg) ? 0 : pHdg,
-      spd_ms: isNaN(pSpd) ? 200 : pSpd / 3.6,
-      ts: Date.now(), src: 'TAR popup (snapshot)'
-    };
-  }
 
   // ---- Fetch live data from adsb.lol ----
   async function fetchLive() {
@@ -149,6 +159,23 @@ gmp-map-3d { position:absolute; inset:0; }
     return false;
   }
 
+  // ---- Initial data from TAR popup URL params ----
+  const pLat = parseFloat(params.get('lat'));
+  const pLon = parseFloat(params.get('lon'));
+  const pAlt = parseFloat(params.get('alt'));
+  const pHdg = parseFloat(params.get('hdg'));
+  const pSpd = parseFloat(params.get('spd'));
+  if (!isNaN(pLat) && !isNaN(pLon)) {
+    flight = {
+      hex, callsign: params.get('cs') || hex,
+      lat: pLat, lon: pLon,
+      alt_m: isNaN(pAlt) ? 3000 : pAlt,
+      heading: isNaN(pHdg) ? 0 : pHdg,
+      spd_ms: isNaN(pSpd) ? 200 : pSpd / 3.6,
+      ts: Date.now(), src: 'TAR popup (snapshot)'
+    };
+  }
+
   // If no URL data, fetch from adsb.lol
   if (!flight) {
     document.getElementById('load-status').textContent = 'FETCHING FLIGHT ' + hex.toUpperCase() + '…';
@@ -162,17 +189,7 @@ gmp-map-3d { position:absolute; inset:0; }
       };
     }
   } else {
-    fetchLive(); // try refresh in background
-  }
-
-  // ---- Apply flight to model + camera ----
-  let followHeading = true;
-  function applyFlight() {
-    if (!flight || !model) return;
-    model.location = { lat: flight.lat, lng: flight.lon, altitude: flight.alt_m };
-    model.orientation = { heading: flight.heading, tilt: 0, roll: 0 };
-    mapEl.center = { lat: flight.lat, lng: flight.lon, altitude: flight.alt_m };
-    if (followHeading) mapEl.heading = flight.heading;
+    fetchLive();
   }
   applyFlight();
 
@@ -216,7 +233,7 @@ gmp-map-3d { position:absolute; inset:0; }
   updateHud();
   animate();
 
-  // ---- Poll adsb.lol every 5s for live updates ----
+  // ---- Poll adsb.lol every 5s ----
   setInterval(() => fetchLive().then(ok => { if (ok) applyFlight(); }), 5000);
 
   // ---- UI ----
