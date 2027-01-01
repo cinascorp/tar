@@ -1,14 +1,14 @@
 # T∆R — The Airlines Reconstruction
 # https://cinascorp.github.io/tar
-## A real-time, open-source, global air-traffic surveillance and anomaly-detection system for conflict zones, humanitarian corridors, and the open internet.
+## A real-time, open-source global air-traffic tracking and visualization system for conflict zones, humanitarian corridors, and the open internet.
 
-> A single-file, browser-side, zero-backend-required application that tracks every aircraft on Earth — civilian, military, private, helicopter, drone/UAV, glider, and high-altitude (>30 km) vehicles — and surfaces aerial anomalies that traditional consumer trackers do not show. Built over two years of engineering to be lightweight enough to run on low-end hardware and constrained networks, and to help save human lives in crisis.
+> A single-file, browser-side application that displays aircraft reported by its data feeds, smooths tracks between updates, and provides experimental diagnostics for the track filter. It runs without a required backend and is designed for low-end hardware and constrained networks.
 
 ---
 
 ## Executive Summary
 
-**T∆R (The Airlines Reconstruction)** is a real-time, global, live air-traffic surveillance and anomaly-detection system delivered as a single self-contained HTML file (pure HTML/CSS/JavaScript with OpenLayers — no build step, no required backend, no API keys, no user accounts, no tracking). Despite this minimal footprint, it aggregates three independent live air-traffic feeds, applies a per-aircraft steady-state Kalman (alpha-beta) position filter, computes Shannon entropy over the resulting innovation noise, and runs a research-grade anomaly-detection layer — **T∆R-Q** — that flags ghost targets, stealth-shape electromagnetic shadows, and military/emergency contacts.
+**T∆R (The Airlines Reconstruction)** is a browser-based air-traffic tracker delivered as a self-contained HTML application (HTML/CSS/JavaScript with OpenLayers — no build step, required backend, API keys, user accounts, or tracking). It aggregates live air-traffic feeds, smooths each track with an alpha-beta filter, and reports experimental statistics about the filter's prediction errors. Those statistics describe the received track data; they do not detect aircraft, establish visual presence, or prove spoofing.
 
 T∆R was engineered for one purpose: to give journalists, civil-defense operators, humanitarian-corridor planners, and ordinary citizens in conflict and crisis zones a clear, real-time picture of what is flying overhead — including aircraft that consumer trackers deliberately suppress. Two years of engineering have gone into making it usable on the kind of hardware and connectivity that survives in the real world: a single phone, a single hotspot, a single static-hosted URL.
 
@@ -22,7 +22,7 @@ The world's airspace is monitored in real time by a dense mesh of ADS-B receiver
 
 1. **Consumer trackers filter the sky.** Major commercial flight-tracking services deliberately withhold military, governmental, and certain private aircraft from public display — for regulatory reasons (e.g. the FAA's Limited Aircraft Distribution Data, LADD) and for commercial reasons. Citizens in a conflict zone cannot see the military transport that just crossed their border; journalists cannot independently verify aerial claims by state actors.
 
-2. **Spoofing and ghost targets are invisible to end users.** ADS-B is an unauthenticated protocol. A hostile actor can inject phantom contacts, replay stale positions, or suppress real ones. The signal-noise signature of these attacks is detectable, but no consumer tracker exposes it.
+2. **ADS-B data can be spoofed or stale.** ADS-B does not authenticate messages. Public tracking feeds may contain phantom, replayed, or missing contacts, but feed-level position and timing data alone cannot reliably establish that a specific contact is spoofed.
 
 3. **The tools that *do* surface this data are heavy, closed, or both.** Professional ATC-grade and defence-grade systems require licenses, native binaries, and dedicated hardware — unusable by the people who most need a fast answer in the field.
 
@@ -88,31 +88,21 @@ Classified military contacts get distinct symbology and, for fighters, a pulsing
 
 ---
 
-## T∆R-Q — Quantum Signal & Anomaly-Detection Research Layer
+## Flight-track diagnostics
 
-Layered on top of the tracker is **T∆R-Q**, a research module that treats the live data feed itself as a signal and applies information-theoretic and physical-layer reasoning to detect anomalies that consumer trackers cannot.
+### Great-circle distance and filter diagnostics
+The alpha-beta filter predicts an aircraft's next position from its prior position and velocity, then compares that prediction with the next position received from the feed. T∆R measures the separation between those two coordinates with the Haversine great-circle formula. For latitudes φ₁, φ₂ and longitudes λ₁, λ₂ (converted from degrees to radians in JavaScript):
 
-### §2.1 Geodesic baseline
-Distances are computed on the WGS84 ellipsoid using the Haversine great-circle formula. This is the reference against which timing anomalies are measured.
+> **a = sin²((φ₂ − φ₁)/2) + cos(φ₁) · cos(φ₂) · sin²((λ₂ − λ₁)/2)**
+> **d = 2R · atan2(√a, √(1 − a))**
 
-### §3.1 SNR_blob — signal-to-noise of the received blob
-For each received data blob, T∆R-Q computes:
+Here, `d` is the distance in metres between the predicted and received positions. The implementation uses a fixed mean Earth radius, `R = 6,371,008.8 m`, so this is a spherical great-circle approximation, not a full ellipsoidal geodesic solver.
 
-> **SNR_blob = [ Σ |Bᵢ|² ] / σ²_jitter**
+At each feed update, the filter estimates position from the previous state and elapsed time, computes the prediction error (innovation), corrects position and velocity, and blends in the reported heading and speed. The distance error is stored in a rolling buffer of up to 1,000 samples. The diagnostics panel reports its mean, 95th percentile, and Shannon entropy across a 20-bin histogram. Entropy summarizes the distribution of recent filter errors; it is not a detector or a confidence score.
 
-the ratio of the summed squared byte-amplitudes of the received blob to the jitter variance derived from the Kalman innovation buffer. This treats the data feed itself as a quantum-noise-like signal: a blob whose byte-amplitude mass is large relative to the local jitter floor is structurally different from one that is not.
+The tracker does not have a colocated radio receiver's reception timestamps or sensor coordinates. Its network-fetch completion time and map center cannot support a propagation-time test against the speed of light. For that reason, T∆R does not infer stealth, spoofing, or pre-visual aircraft presence from those values. Verifying such claims requires appropriately timestamped receiver data and controlled field testing against independent ground truth.
 
-### §3.2 Ghost Target (Stealth) Hypothesis
-T∆R-Q computes the residual time-of-flight error:
-
-> **Δτ = T_rx − T_tx − ( d_geodesic / c_light )**
-
-If `|Δτ| < 1 ms` **and** the blob mass exceeds 1 000 bytes, the contact is flagged as a **Quantum Anomaly** — a candidate stealth or spoofed target. The intuition: a physically real contact's arrival time is bounded by the speed of light over the true geodesic distance; a fabricated contact cannot fake this without leaking it through Δτ.
-
-### §4 ShadowDetector — EM-shadow-pattern anomaly detector
-The `ShadowDetector` class maintains a rolling signal history and a probability distribution over recent observations, and fires when the recent window's entropy deviates from a baseline (baseline entropy 3.5, deviation threshold 0.85). This catches sustained electromagnetic shadow patterns — the signature of an airframe physically present but whose transponder signature has been deliberately altered.
-
-### §4.2 Gate M — military classification gate
+### Military and emergency classification
 The military classification gate is formalised as:
 
 > **M = ( C ∈ S_mil ) ∨ ( S == 7700 )**
@@ -155,10 +145,10 @@ T∆R exists to **help save human lives**. Its intended users are:
 
 - **Journalists and conflict researchers** who need to independently verify aerial claims made by state actors.
 - **Civil-defense and humanitarian operators** planning corridors through active airspace.
-- **Citizens in conflict and crisis zones** who need to understand what is flying overhead — including military transports, drones, and anomalous/stealth contacts — in their own language, on hardware they actually own.
+- **Citizens in conflict and crisis zones** who need to understand what aircraft are reported overhead — including military transports and drones — in their own language, on hardware they actually own.
 - **Open-internet researchers** studying ADS-B spoofing and signal-layer attacks on critical infrastructure.
 
-The T∆R-Q anomaly-detection layer is, as far as we know, the first time these information-theoretic and physical-layer checks have been packaged into a tool that runs in a single browser tab and is usable by a non-specialist. If it succeeds, it raises the cost of aerial deception in exactly the places where that deception costs lives.
+The filter diagnostics make track-smoothing behavior more transparent to operators and researchers. They are experimental summaries of feed-to-filter differences, not validated detection of spoofing or aircraft that cannot be seen.
 
 ---
 
@@ -177,8 +167,8 @@ We commit to:
 
 ## Closing Vision
 
-The open internet's most important property is that it lets ordinary people see what powerful actors would rather they not see. Nowhere is that property more consequential than in the sky overhead. T∆R is a small, deliberately lightweight instrument for restoring that visibility: one file, two languages, three live feeds, a per-aircraft Kalman filter, and a research-grade anomaly detector that runs in any browser, on any phone, for anyone, for free.
+The open internet's most important property is that it lets ordinary people access information independently. T∆R is a small, deliberately lightweight air-traffic tracker: one file, two languages, multiple live feeds, and a per-aircraft alpha-beta filter that runs in any browser, on any phone, for anyone, for free.
 
-We seek NLnet Foundation support to harden, audit, and extend T∆R — specifically to validate the T∆R-Q anomaly detectors against labelled spoofing datasets, broaden language coverage to additional languages spoken in active conflict zones, and publish reproducible methodology so the wider open-internet community can build on the signal-layer approach.
+We seek NLnet Foundation support to harden, audit, and extend T∆R — including testing track-filter behavior against labelled datasets, broadening language coverage to additional languages spoken in active conflict zones, and publishing reproducible methodology.
 
 The sky is a commons. T∆R is one attempt to keep it readable.

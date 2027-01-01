@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>T∆R — The Airlines Reconstruction</title>
-<meta name="description" content="Real-time global air-traffic surveillance and quantum anomaly detection. Track every aircraft — civilian, military, drone, high-altitude — in a single browser tab.">
+<meta name="description" content="Real-time global air-traffic tracking with smooth per-aircraft track filtering and bilingual display.">
 <link rel="icon" href="https://raw.githubusercontent.com/cinascorp/tar/refs/heads/main/favicon.ico" type="image/x-icon">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
@@ -465,7 +465,7 @@ footer {
     <a href="#" class="logo">T∆R</a>
     <div class="nav-links">
       <a href="#features">Features</a>
-      <a href="#anomaly">T∆R-Q</a>
+      <a href="#diagnostics">Track diagnostics</a>
       <a href="#tech">Technology</a>
       <a href="#mission">Mission</a>
       <a href="https://github.com/cinascorp/tar" target="_blank" rel="noopener">GitHub</a>
@@ -482,7 +482,7 @@ footer {
       <h1>T∆R</h1>
       <p class="subtitle">The Airlines Reconstruction</p>
       <p class="tagline">
-        Real-time global air-traffic surveillance and quantum anomaly detection.
+        Real-time global air-traffic tracking with smooth, filter-based track display.
         Track every aircraft on Earth — civilian, military, private, helicopter, drone, glider, and high-altitude vehicles — in a single browser tab.
       </p>
       <div class="hero-cta">
@@ -562,34 +562,34 @@ https://github.com/cinascorp/tar/raw/refs/heads/main/TAR.apk" class="btn btn-gol
   </div>
 </section>
 
-<!-- ANOMALY / T∆R-Q -->
-<section id="anomaly" class="anomaly">
+<!-- TRACK FILTER DIAGNOSTICS -->
+<section id="diagnostics" class="anomaly">
   <div class="container">
-    <div class="section-label">Research Layer</div>
-    <h2 class="section-title">T∆R-Q — Quantum Anomaly Detection</h2>
+    <div class="section-label">Experimental diagnostics</div>
+    <h2 class="section-title">How track filtering works</h2>
     <p class="section-desc">
-      The data feed itself is treated as a signal. Information-theoretic and physical-layer checks flag ghosts, spoofs, and electromagnetic shadows that consumer trackers never surface.
+      The filter smooths reported positions between feed updates. Its error statistics describe how well recent positions fit the motion model; they do not detect aircraft or prove spoofing.
     </p>
     <div class="anomaly-grid">
       <div class="anomaly-card">
-        <div class="code">§3.1 SNR_blob</div>
-        <h4>Signal-to-Noise of the Blob</h4>
-        <p>Ratio of received byte-amplitude energy to Kalman jitter variance. Structural anomalies in the feed become visible as SNR spikes or collapses.</p>
+        <div class="code">α-β filter</div>
+        <h4>Predict, then correct</h4>
+        <p>Each update predicts position from the previous position and velocity, then corrects that estimate using the newly reported position, heading, and speed.</p>
       </div>
       <div class="anomaly-card">
-        <div class="code">§3.2 Δτ Ghost targets</div>
-        <h4>Stealth / Spoof Hypothesis</h4>
-        <p>Time-of-flight residual against the speed of light over the geodesic. Contacts whose timestamps are physically impossible are flagged as candidate ghosts.</p>
+        <div class="code">Position innovation</div>
+        <h4>Measure prediction error</h4>
+        <p>The distance between predicted and reported coordinates is calculated with a Haversine great-circle approximation and stored for filter diagnostics.</p>
       </div>
       <div class="anomaly-card">
-        <div class="code">§4 ShadowDetector</div>
-        <h4>EM Shadow Pattern</h4>
-        <p>Shannon entropy of the recent signal window versus a healthy baseline. Sustained deviation indicates an airframe present but whose transponder signature has been altered.</p>
+        <div class="code">Rolling error statistics</div>
+        <h4>Understand recent track fit</h4>
+        <p>The panel reports mean error, the 95th percentile, and Shannon entropy across a rolling window. These are descriptive statistics, not an aircraft classifier.</p>
       </div>
       <div class="anomaly-card">
-        <div class="code">Gate M</div>
-        <h4>Military + Emergency Gate</h4>
-        <p>Formal combination of the live military hex set with ICAO emergency squawk 7700. Instant visual priority for the contacts that matter most.</p>
+        <div class="code">Data limitations</div>
+        <h4>No visibility or spoofing claim</h4>
+        <p>Feed timestamps and map coordinates are not radio-receiver measurements. The app cannot infer visual presence or use propagation delay to identify stealth or spoofed aircraft.</p>
       </div>
     </div>
   </div>
@@ -606,10 +606,10 @@ https://github.com/cinascorp/tar/raw/refs/heads/main/TAR.apk" class="btn btn-gol
     <div class="tech-list">
       <div class="tech-item"><span class="dot"></span><span>Single self-contained HTML file — no build step</span></div>
       <div class="tech-item"><span class="dot"></span><span>OpenLayers 10 map + SVG aircraft icons</span></div>
-      <div class="tech-item"><span class="dot"></span><span>WGS84 + EGM2008 geodesic math</span></div>
+      <div class="tech-item"><span class="dot"></span><span>Haversine distance for track prediction errors</span></div>
       <div class="tech-item"><span class="dot"></span><span>Viewport-aware marker rendering & culling</span></div>
       <div class="tech-item"><span class="dot"></span><span>Steady-state Kalman (α-β) per contact</span></div>
-      <div class="tech-item"><span class="dot"></span><span>Shannon entropy over innovation noise</span></div>
+      <div class="tech-item"><span class="dot"></span><span>Rolling mean, p95 &amp; entropy of filter errors</span></div>
       <div class="tech-item"><span class="dot"></span><span>OSM tiles only — no commercial tile keys</span></div>
       <div class="tech-item"><span class="dot"></span><span>Dark / light map themes via CSS filter</span></div>
       <div class="tech-item"><span class="dot"></span><span>Optional same-origin /api/feed aggregator</span></div>

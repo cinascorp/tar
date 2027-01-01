@@ -3,7 +3,7 @@
 <!--
 ╔════════════════════════════════════════════════════════════════╗
 ║  T∆R — The Airway Reconstruction                                          ║
-║  Browser-Native Passive Airspace Reconstruction & Quantum Anomaly Detect  ║
+║  Browser-Native Air Traffic Tracking & Filter Diagnostics  ║
 ║                                                                           ║
 ║  Author:  Cina Naqshbandi  (cinascorp@gmail.com)             20261204     ║
 ║  Repo:    https://github.com/cinascorp/TAR                                ║
@@ -19,8 +19,8 @@
 ║   • UI framework:     Bootstrap 5 offcanvas panels + floating buttons     ║
 ║   • Data sources:     FR24 + adsb.lol (multi-feed aggregator)             ║
 ║   • Motion model:     Constant-velocity dead reckoning (pos += vel*dt)    ║
-║   • Geodesics:        WGS84 ellipsoid + EGM2008 geoid undulation          ║
-║   • Signal analysis:  TAR quantum module (SNR_blob, ghost, shadow)        ║
+║   • Geodesics:        Haversine with mean Earth radius                   ║
+║   • Track diagnostics: alpha-beta prediction error and entropy            ║
 ║   • i18n :            English ⇄ فارسی (RTL)                               ║
 ║                                                                           ║
 ║  PHASE 1 (current): 2D OpenLayers + SVG aircraft icons                    ║
@@ -483,13 +483,13 @@ font-weight: 700;
 text-align: center
 }
 
-.quantum-active {
-animation: pulse-radar 2s infinite;
+.ladd-active {
+animation: pulse-ladd 2s infinite;
 border: 1px solid #00f3ff !important;
 box-shadow: 0 0 15px #00f3ff !important
 }
 
-@keyframes pulse-radar {
+@keyframes pulse-ladd {
 0% {
 box-shadow: 0 0 0 0 rgb(0 243 255 / .7)
 }
@@ -1102,46 +1102,23 @@ Groups </div>
 </div>
 </div>
 <div class="mb-3">
-<div class="section-title" data-i18n="entropyDetection">
-Entropy Detection </div>
+<div class="section-title" data-i18n="filterDiagnostics">
+Filter diagnostics</div>
 <div class="entropy-grid">
 <div class="entropy-cell">
 <div class="lbl" data-i18n="entropy">Entropy</div>
 <div class="val" id="entEntropy">—</div>
 </div>
 <div class="entropy-cell">
-<div class="lbl" data-i18n="snrBlob">SNR_blob</div>
-<div class="val" id="entSNR">—</div>
-</div>
-<div class="entropy-cell">
-<div class="lbl" data-i18n="sigmaJitter">σ² Jitter</div>
-<div class="val" id="entVar">—</div>
-</div>
-<div class="entropy-cell">
-<div class="lbl" data-i18n="blobBytes">Blob</div>
-<div class="val" id="entBlob">—</div>
-</div>
-<div class="entropy-cell">
-<div class="lbl" data-i18n="meanJitter">Mean Jitter</div>
+<div class="lbl" data-i18n="meanError">Mean prediction error</div>
 <div class="val" id="entMean">—</div>
 </div>
 <div class="entropy-cell">
-<div class="lbl" data-i18n="p95">p95</div>
+<div class="lbl" data-i18n="p95">95th percentile error</div>
 <div class="val" id="entP95">—</div>
 </div>
-<div class="entropy-cell" id="entGhostCell">
-<div class="lbl" data-i18n="ghostTargets">Ghost Targets</div>
-<div class="val" id="entGhost">0</div>
 </div>
-<div class="entropy-cell" id="entShadowCell">
-<div class="lbl" data-i18n="shadow">Shadow</div>
-<div class="val" id="entShadow">STABLE</div>
-</div>
-</div>
-<div class="small mt-1" style="color:var(--muted);font-size:.66rem"
-data-i18n="entropyInfo">Signal-layer anomaly telemetry:Shannon
-entropy of Kalman jitter+SNR_blob (byte-stream power / jitter
-variance)+ghost-target Δτ hypothesis. </div>
+<div class="small mt-1" style="color:var(--muted);font-size:.66rem" data-i18n="filterDiagnosticsInfo">Experimental filter diagnostics: Shannon entropy summarizes alpha-beta prediction errors. It does not identify aircraft or prove spoofing.</div>
 </div>
 </div>
 </div>
@@ -1715,16 +1692,11 @@ catFilters: "Category Filters",
 dataParams: "Flight Data Array Parameters",
 symbols: "Symbols",
 controls: "Controls",
-entropyDetection: "Entropy Detection",
+filterDiagnostics: "Filter diagnostics",
 entropy: "Entropy",
-snrBlob: "SNR_blob",
-sigmaJitter: "σ² Jitter",
-blobBytes: "Blob",
-meanJitter: "Mean Jitter",
-p95: "p95",
-ghostTargets: "Ghost Targets",
-shadow: "Shadow",
-entropyInfo: "Signal-layer anomaly telemetry: Shannon entropy of Kalman jitter + SNR_blob (byte-stream power / jitter variance) + ghost-target Δτ hypothesis.",
+meanError: "Mean prediction error",
+p95: "95th percentile error",
+filterDiagnosticsInfo: "Experimental filter diagnostics: Shannon entropy summarizes alpha-beta prediction errors. It does not identify aircraft or prove spoofing.",
 settings: "Settings & Information",
 flightCategory: "Flight Categories",
 passenger: "Passenger",
@@ -1787,16 +1759,11 @@ catFilters: "فیلترهای دسته بندی",
 dataParams: "پارامترهای آرایه داده پرواز",
 symbols: "نمادها",
 controls: "کنترل ها",
-entropyDetection: "تشخیص آنتروپی",
+filterDiagnostics: "عیب‌یابی فیلتر",
 entropy: "آنتروپی",
-snrBlob: "نسبت سیگنال بلاپ",
-sigmaJitter: "واریانس جیتر",
-blobBytes: "بلاپ",
-meanJitter: "میانگین جیتر",
-p95: "صدک ۹۵",
-ghostTargets: "اهداف شبح",
-shadow: "سایه",
-entropyInfo: "تله متری ناهنجاری لایه سیگنال: آنتروپی شانون جیتر کالمن + نسبت سیگنال بلاپ (توان جریان بایت / واریانس جیتر) + فرضیه هدف شبح Δτ.",
+meanError: "میانگین خطای پیش‌بینی",
+p95: "صدک ۹۵ خطا",
+filterDiagnosticsInfo: "عیب‌یابی آزمایشی فیلتر: آنتروپی شانون، توزیع خطاهای پیش‌بینی فیلتر آلفا-بتا را خلاصه می‌کند؛ به‌تنهایی هواگرد را شناسایی نمی‌کند یا جعل را ثابت نمی‌کند.",
 settings: "تنظیمات و اطلاعات",
 flightCategory: "دسته بندی پرواز",
 passenger: "مسافری",
@@ -2343,15 +2310,15 @@ const cosLat = Math.max(.01, Math.cos(lat * Math.PI / 180));
 return [ms * Math.cos(hrad) / 111000, ms * Math.sin(hrad) / (111000 *
 cosLat)]
 }
-/* ABF — Alpha-Beta Filter (steady-state 1-D Kalman equivalent).
+/* ABF — constant-velocity alpha-beta track filter (a simplified Kalman filter).
  Tracks one aircraft's lat & lon as two independent alpha-beta
- channels sharing the same gains.Used ONLY for jitter telemetry
+ channels sharing the same gains.Used only for filter diagnostics
  (the innovation magnitude feeds the Shannon entropy buffer);
  marker position itself comes from constant-velocity dead reckoning
  in frame(), NOT from ABF.predict().
- Gains: alpha = 0.35 (position correction), beta = 0.0833 (≈1/12,
- velocity correction).These satisfy the steady-state Kalman
- critical-damping relation beta = alpha²/(2-alpha) ≈ 0.074. */
+ Gains: alpha = 0.35 (position correction) and beta = 0.0833
+ (velocity correction). This implementation uses fixed gains and does
+ not maintain a Kalman covariance estimate. */
 class ABF {
 /* ABF constructor — seed position, derive initial vN/vE from the
 heading+speed decomposition, stamp the time, and fix the alpha/beta
@@ -2368,7 +2335,7 @@ this.beta = .0833
 }
 /* predict(now) — constant-velocity extrapolation of lat/lon from the
 last update timestamp, dt capped at 120 s to avoid wild jumps after
-a gap.Returns [lat, lon].(Used for jitter innovation, not for
+a gap.Returns [lat, lon].(Used for filter innovation, not for
 marker rendering — frame() does its own dead reckoning.) */
 predict(now) {
 const dt = Math.min(120, (now - this.ts) / 1000);
@@ -2378,13 +2345,13 @@ return [this.lat + this.vN * dt, this.lon + this.vE * dt]
 1. dt = max(0.5, now-lastTs)(floor avoids div-by-zero spikes)
 2. predict pLat/pLon = pos + vel·dt
 3. innovation iLat/iLon = measured - predicted
-4. innovDeg = √(iLat² + iLon²)(magnitude in degrees) — fed to
-recordJitter() by the caller for entropy stats.
+4. innovation distance = Haversine distance between predicted and
+measured coordinates, in metres; used for filter diagnostics.
 5. position correction: pos = predicted + α·innovation
 6. velocity correction: vel += (β·innovation)/dt
 7. if a fresh heading+speed came in, blend the measured velocity
 25/75 with the filtered velocity (keeps turns responsive).
-Returns innovDeg. */
+Returns innovation distance in metres. */
 update(lat, lon, heading, spdKmh, ts) {
 const now = ts || Date.now();
 const dt = Math.max(.5, (now - this.ts) / 1000);
@@ -2392,7 +2359,7 @@ const pLat = this.lat + this.vN * dt,
 pLon = this.lon + this.vE * dt;
 const iLat = lat - pLat,
 iLon = lon - pLon;
-const innovDeg = Math.sqrt(iLat * iLat + iLon * iLon);
+const innovM = haversine(pLat, pLon, lat, lon);
 this.lat = pLat + this.alpha * iLat;
 this.lon = pLon + this.alpha * iLon;
 this.vN += (this.beta * iLat) / dt;
@@ -2403,37 +2370,35 @@ this.vN = this.vN * .75 + nVN * .25;
 this.vE = this.vE * .75 + nVE * .25
 }
 this.ts = now;
-return innovDeg
+return innovM
 }
 }
-/* jitterBuf — ring buffer of innovation magnitudes (in metres) from
- every ABF.update() call.Capped at MAX_JITTER=1000 samples. */
-const jitterBuf = [];
-const MAX_JITTER = 1000;
+/* innovationBuf — ring buffer of innovation magnitudes (in metres) from
+ every ABF.update() call.Capped at MAX_INNOVATIONS=1000 samples. */
+const innovationBuf = [];
+const MAX_INNOVATIONS = 1000;
 
-/* recordJitter(innovDeg) — push an innovation (in degrees of
- lat/lon-magnitude) into the buffer, converting to metres via the
- ×111000 factor (1° ≈ 111 km).Evicts the oldest sample when full. */
-function recordJitter(innovDeg) {
-jitterBuf.push(innovDeg * 111000);
-if (jitterBuf.length > MAX_JITTER) jitterBuf.shift()
+/* recordInnovation(innovationM) — retain the filter prediction error in metres. */
+function recordInnovation(innovationM) {
+innovationBuf.push(innovationM);
+if (innovationBuf.length > MAX_INNOVATIONS) innovationBuf.shift()
 }
 
-/* computeJitterStats() — summarise jitterBuf into a 20-bucket histogram
+/* computeInnovationStats() — summarise innovationBuf into a 20-bucket histogram
  and derive Shannon entropy + percentiles.
  Entropy:H = -Σ pᵢ·log₂(pᵢ)over the 20 buckets (max ≈ log₂(20)
  ≈ 4.32 bits for a uniform distribution).
  Returns {n, entropy, p50, p95, max, mean} or null if <10 samples.
  Bucket width = max/20 (relative binning so the histogram normalises
  scale). */
-function computeJitterStats() {
-if (jitterBuf.length < 10) return null;
-const s = [...jitterBuf].sort((a, b) => a - b),
+function computeInnovationStats() {
+if (innovationBuf.length < 10) return null;
+const s = [...innovationBuf].sort((a, b) => a - b),
 n = s.length,
 max = s[n - 1] || 1;
 const bins = 20,
 hist = new Array(bins).fill(0);
-for (const v of jitterBuf) {
+for (const v of innovationBuf) {
 hist[Math.min(bins - 1, Math.floor((v / max) * bins))]++
 }
 let H = 0;
@@ -2452,122 +2417,50 @@ max,
 mean: s.reduce((a, b) => a + b, 0) / n
 }
 }
-let syncCount = 0,
-lastGhostCount = 0,
-lastShadowAlert = !1;
+let syncCount = 0;
 
-/* logJitterEntropy() — pretty-print the current jitter statistics to the
+/* logInnovationEntropy() — pretty-print the innovation error statistics to the
  console once per sync cycle (syncCount).Sizes auto-format to km/m. */
-function logJitterEntropy() {
-const j = computeJitterStats();
+function logInnovationEntropy() {
+const j = computeInnovationStats();
 if (!j) return;
 const fmt = v => v >= 1000 ? (v / 1000).toFixed(2) + "km" : Math.round(
 v) + "m";
 console.log("%c[T∆R] sync #" + syncCount + " | flights: " + flightsByHex
-.size + " | jitter: N=" + j.n + " mean=" + fmt(j.mean) + " p50=" +
+.size + " | prediction error: N=" + j.n + " mean=" + fmt(j.mean) + " p50=" +
 fmt(j.p50) + " p95=" + fmt(j.p95) + " max=" + fmt(j.max) +
 " | entropy=" + j.entropy.toFixed(2) + " bits",
 "color:#00f3ff;font-weight:bold")
 }
 
-/* updateEntropyUI(snrResult, ghostCount, shadowAlert) — render the
- entropy-detection panel values: Shannon entropy (bits), mean & p95
- jitter, SNR_blob, σ² variance, blob byte count, ghost-target count,
- and shadow alert state.Toggles alert/ok CSS classes on the cells. */
-function updateEntropyUI(snrResult, ghostCount, shadowAlert) {
-const j = computeJitterStats();
-const fmt = v => v == null ? "—" : (v >= 1000 ? (v / 1000).toFixed(2) +
-"km" : Math.round(v) + "m");
-const set = (id, v) => {
-const e = $(id);
-if (e) e.textContent = v
+/* updateFilterDiagnostics() — display statistics for recent filter prediction errors. */
+function updateFilterDiagnostics() {
+const j = computeInnovationStats();
+if (!j) return;
+const fmt = v => v >= 1000 ? (v / 1000).toFixed(2) + "km" : Math.round(v) + "m";
+const set = (id, value) => {
+const element = $(id);
+if (element) element.textContent = value
 };
-if (j) {
 set("entEntropy", j.entropy.toFixed(2) + " bits");
 set("entMean", fmt(j.mean));
 set("entP95", fmt(j.p95))
 }
-if (snrResult) {
-set("entSNR", isFinite(snrResult.snr) ? snrResult.snr.toExponential(
-2) : "∞");
-set("entVar", snrResult.variance.toFixed(1));
-set("entBlob", snrResult.bytes >= 1024 ? (snrResult.bytes / 1024)
-.toFixed(1) + "KB" : snrResult.bytes + "B")
-}
-if (ghostCount != null) {
-set("entGhost", String(ghostCount));
-lastGhostCount = ghostCount;
-const c = $("entGhostCell");
-if (c) c.classList.toggle("alert", ghostCount > 0)
-}
-if (shadowAlert != null) {
-lastShadowAlert = shadowAlert;
-set("entShadow", shadowAlert ? "ANOMALY" : "STABLE");
-const c = $("entShadowCell");
-if (c) {
-c.classList.toggle("alert", shadowAlert);
-c.classList.toggle("ok", !shadowAlert)
-}
-}
-}
-let lastBlobInfo = {
-bytes: 0,
-text: "",
-tRx: 0
-};
-/* WGS84 ellipsoid parameters (GPS reference ellipsoid):
- A= semi-major axis = 6 378 137 m
- F= flattening= 1 / 298.257223563
- E2 = eccentricity²= 2F - F²(first eccentricity squared) */
-const WGS84_A = 6378137,
-WGS84_F = 1 / 298.257223563,
-WGS84_E2 = 2 * WGS84_F - WGS84_F * WGS84_F;
-
-/* wgs84Radius(lat) — geocentric radius of the WGS84 ellipsoid at a
- given geodetic latitude.Formula (radius of curvature in the
- meridian, prime vertical):
-N(φ) = a / sqrt(1 - e²·sin²φ)
-but here we use the meridional radius M(φ) = a(1-e²)/(1-e²·sin²φ)^(3/2)
- which is the radius of curvature along a meridian — appropriate for
- the great-circle distance used by haversine/destPoint. */
-function wgs84Radius(lat) {
-const s = Math.sin(lat * Math.PI / 180);
-const w = Math.sqrt(1 - WGS84_E2 * s * s);
-return WGS84_A * (1 - WGS84_E2) / (w * w * w)
-}
-
-/* egm2008Undulation(lat, lon) — compact analytic approximation of the
- EGM2008 geoid undulation N (height of geoid above the ellipsoid).
- Returns metres.Dominant term: 29.5·cos(2φ)·cos(λ) captures the
- main north/south hemispherical asymmetry; secondary terms add
- latitude banding and a -6.5 m DC offset.Accurate to ~±10 m —
- sufficient for AGL calculations, not for geodesy-grade work. */
-function egm2008Undulation(lat, lon) {
-const r = lat * Math.PI / 180,
-g = lon * Math.PI / 180;
-return 29.5 * Math.cos(2 * r) * Math.cos(g) + 0.2 * Math.sin(4 * r) +
-12 * Math.cos(r) * Math.cos(2 * g) - 6.5
-}
-
-/* earthRadiusAt(lat, lon) — effective Earth radius = WGS84 meridional
- radius + EGM2008 geoid undulation.Used as the R constant in the
- haversine and destination-point great-circle formulas. */
-function earthRadiusAt(lat, lon) {
-return wgs84Radius(lat) + egm2008Undulation(lat, lon)
-}
+/* Mean Earth radius (metres) used by the spherical great-circle helpers. */
+const EARTH_MEAN_RADIUS_M = 6371008.8;
 
 /* haversine(lat1, lon1, lat2, lon2) — great-circle distance between two
  points on Earth (metres), using the haversine formula:
 a = sin²(Δlat/2) + cos(lat1)·cos(lat2)·sin²(Δlon/2)
 d = R · 2·atan2(√a, √(1-a))
- R is sampled at the midpoint latitude for ellipsoidal correction. */
+ Uses a fixed mean Earth radius; this is a spherical approximation. */
 function haversine(lat1, lon1, lat2, lon2) {
-const R = earthRadiusAt((lat1 + lat2) / 2, (lon1 + lon2) / 2),
+const R = EARTH_MEAN_RADIUS_M,
 rad = Math.PI / 180,
 dLat = (lat2 - lat1) * rad,
 dLon = (lon2 - lon1) * rad,
-a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1 * rad) * Math.cos(lat2 *
-rad) * Math.sin(dLon / 2) ** 2;
+a = Math.min(1, Math.sin(dLat / 2) ** 2 + Math.cos(lat1 * rad) * Math
+.cos(lat2 * rad) * Math.sin(dLon / 2) ** 2);
 return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))
 }
 
@@ -2579,7 +2472,7 @@ return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))
  where δ = distance/R.Longitude is normalised to [-180,180] via
  ((λ+540)%360)-180. */
 function destPoint(lat, lon, bearing, distance) {
-const R = earthRadiusAt(lat, lon),
+const R = EARTH_MEAN_RADIUS_M,
 rad = Math.PI / 180;
 const d = distance / R,
 br = bearing * rad;
@@ -2590,184 +2483,6 @@ const f2 = Math.asin(Math.sin(f1) * Math.cos(d) + Math.cos(f1) * Math
 const l2 = l1 + Math.atan2(Math.sin(br) * Math.sin(d) * Math.cos(f1),
 Math.cos(d) - Math.sin(f1) * Math.sin(f2));
 return [f2 / rad, ((l2 / rad) + 540) % 360 - 180]
-}
-
-/* computeSNRblob() — T∆R-Q §3.1 signal-to-noise ratio of the raw FR24
- blob stream against jitter variance:
-SNR_blob = Σ|Bᵢ|² / σ²_jitter
- whereBᵢ= charCodeAt of each byte in lastBlobInfo.text
-σ²= population variance of jitterBuf (in m²)
- Returns {snr, bytes, variance, sumBiSq} or null when the blob or
- jitter buffer is too small; snr=Infinity when variance→0. */
-function computeSNRblob() {
-if (!lastBlobInfo.text || jitterBuf.length < 10) return null;
-let sumBiSq = 0;
-const bytes = lastBlobInfo.text.length;
-for (let i = 0; i < bytes; i++) sumBiSq += lastBlobInfo.text.charCodeAt(
-i) ** 2;
-const mean = jitterBuf.reduce((a, b) => a + b, 0) / jitterBuf.length;
-const variance = jitterBuf.reduce((a, b) => a + (b - mean) ** 2, 0) /
-jitterBuf.length;
-if (variance < 1e-6) return {
-snr: Infinity,
-bytes,
-variance: 0,
-sumBiSq
-};
-return {
-snr: sumBiSq / variance,
-bytes,
-variance,
-sumBiSq
-}
-}
-/* Speed of light in vacuum (m/s) — used for ghost-target propagation
- delay. */
-const C_LIGHT = 299792458;
-
-/* detectGhostTargets(flights, sensorLat, sensorLon) — T∆R-Q §3.2
- ghost-target hypothesis.For each flight compute the time-of-flight
- residual:
-Δτ = T_rx − T_tx − (d_geodesic / c)
- whereT_rx= blob reception timestamp (lastBlobInfo.tRx)
-T_tx= flight's ADS-B emission timestamp (f.ts)
-d_geodesic= haversine(sensor, flight) metres
-c= C_LIGHT
- A |Δτ| < 1 ms combined with a blob payload >1000 B flags the
- contact as a likely ghost (spoofed / multipath / stealth target):
- the ADS-B time stamp is too coincident with the bulk arrival to be
- a genuine independent emission.Returns the ghost list. */
-function detectGhostTargets(flights, sensorLat, sensorLon) {
-const tRx = lastBlobInfo.tRx || Date.now();
-const blobMass = lastBlobInfo.bytes || 0;
-const ghosts = [];
-for (const f of flights) {
-if (!f.ts || f.lat == null || f.lon == null) continue;
-const tTx = f.ts;
-const d = haversine(sensorLat, sensorLon, f.lat, f.lon);
-const propagationMs = (d / C_LIGHT) * 1000;
-const deltaTau = tRx - tTx - propagationMs;
-if (Math.abs(deltaTau) < 1 && blobMass > 1000) {
-ghosts.push({
-hex: f.hex,
-callsign: f.callsign,
-deltaTau: deltaTau.toFixed(4),
-d: Math.round(d),
-blobMass
-})
-}
-}
-return ghosts
-}
-/* ShadowDetector — T∆R-Q §4 EM shadow-pattern anomaly detector.
- Maintains a fixed-size signal-history ring buffer; on each update it
- buckets the normalised signal into 10 probability bins, computes
- Shannon entropy, and compares the deviation from a 3.5-bit baseline.
- If |H - 3.5| > threshold (0.85) → shadow anomaly flagged. */
-class ShadowDetector {
-/* ShadowDetector constructor — label the sensor, pre-fill a
-historySize-length zero buffer, set the anomaly threshold 0.85 bits. */
-constructor(sensorId, historySize = 100) {
-this.sensorId = sensorId;
-this.signalHistory = new Array(historySize).fill(0);
-this.threshold = 0.85
-}
-/* updateSignal(newVal) — push a normalised [0,1] signal sample into
-the ring buffer (FIFO shift+push). */
-updateSignal(newVal) {
-this.signalHistory.shift();
-this.signalHistory.push(newVal)
-}
-/* calculateProbabilities(data) — bucket the signal into 10 equal-width
-bins (floor(x·10)), count per bin, return the bin probabilities
-pᵢ = countᵢ / total.Used as the input to the Shannon entropy. */
-calculateProbabilities(data) {
-const counts = {};
-data.forEach(x => {
-const bucket = Math.floor(x * 10);
-counts[bucket] = (counts[bucket] || 0) + 1
-});
-const total = data.length;
-return Object.values(counts).map(c => c / total)
-}
-/* calculateEntropy() — Shannon entropy of the current signal history:
-H = -Σ pᵢ·log₂(pᵢ)(skip pᵢ=0 to avoid log(0)).
-Range 0..~3.32 bits for 10 bins. */
-calculateEntropy() {
-const probs = this.calculateProbabilities(this.signalHistory);
-let entropy = 0;
-for (let p of probs) {
-if (p > 0) {
-entropy -= p * Math.log2(p)
-}
-}
-return entropy
-}
-/* detectObject() — T∆R-Q §4.2 Gate M shadow decision:
-deviation = |H - 3.5|(3.5-bit baseline = healthy jitter spread)
-if deviation > 0.85 → flag EM Shadow Pattern anomaly.
-Returns {detected, entropy, timestamp, message} on hit,
-{detected:false} otherwise. */
-detectObject() {
-const currentEntropy = this.calculateEntropy();
-const baselineEntropy = 3.5;
-const deviation = Math.abs(currentEntropy - baselineEntropy);
-if (deviation > this.threshold) {
-return {
-detected: !0,
-entropy: currentEntropy,
-timestamp: Date.now(),
-message: "Anomaly possiblity: EM Shadow Pattern"
-}
-}
-return {
-detected: !1
-}
-}
-}
-/* shadowProcessor — singleton ShadowDetector instance labelled
- "TAR-Unit-Alpha".Fed each sync cycle with the normalised mean
- jitter (clamped to [0,1] against a 5 km reference). */
-const shadowProcessor = new ShadowDetector("TAR-Unit-Alpha");
-
-/* runQuantumChecks(flights) — T∆R-Q master anomaly pipeline, executed
- once per refresh cycle:
- 1. Feed normalised mean jitter into shadowProcessor → shadow alert.
- 2. computeSNRblob() → log SNR_blob, Σ|Bi|², σ², blob bytes.
- 3. detectGhostTargets() with the map-centre sensor → log ghosts.
- 4. updateEntropyUI() with all three results.
- Console output is colour-coded (pink SNR / magenta ghosts / red shadow). */
-function runQuantumChecks(flights) {
-let shadowAlert = !1;
-const j = computeJitterStats();
-if (j) {
-const normalized = Math.min(1, j.mean / 5000);
-shadowProcessor.updateSignal(normalized);
-const result = shadowProcessor.detectObject();
-if (result.detected) {
-shadowAlert = !0;
-console.log("%c[ALERT] Sensor " + shadowProcessor.sensorId + ":",
-"color:#ff2a2a;font-weight:bold", result)
-}
-}
-const snr = computeSNRblob();
-if (snr) {
-console.log("%c[T∆R] SNR_blob = " + (isFinite(snr.snr) ? snr.snr
-.toExponential(3) : "∞") + " | Σ|Bi|²=" + snr.sumBiSq
-.toExponential(3) + " | σ²_jitter=" + snr.variance.toFixed(2) +
-" | blob=" + snr.bytes + "B", "color:#FF69B4;font-weight:bold")
-}
-const center = ol.proj.toLonLat(map.getView().getCenter());
-const ghosts = detectGhostTargets(flights, center[1], center[0]);
-if (ghosts.length) {
-console.log("%c[T∆R] ⚠ ANOMALY (Stealth Target): " + ghosts.length +
-" ghost(s) detected",
-"color:#FF00FF;font-weight:bold;font-size:13px");
-ghosts.forEach(g => console.log(" → hex:" + g.hex + " cs:" + g
-.callsign + " Δτ=" + g.deltaTau + "ms d=" + g.d + "m blob=" + g
-.blobMass + "B"))
-}
-updateEntropyUI(snr, ghosts.length, shadowAlert)
 }
 
 /* zoomScale() — zoom-aware marker scale factor, clamped to [0.25, 2.5]:
@@ -2911,7 +2626,7 @@ if (f) aTT(f)
 /* sFT(f, dur) — Sync-Flight-To-animF.Reconcile a freshly-fetched
  flight object with the animation entry for its hex:
  - If hex already in animF: feed the new sample into the ABF filter
-(recordJitter captures the innovation), then set the dead-reckon
+(recordInnovation captures the innovation), then set the dead-reckon
 TARGET to the latency-extrapolated position:
 predLon/Lat = feedLon/Lat + vel·dataAge
 where dataAge = clamp(now - f.ts, 0, 10)s.This is why aircraft
@@ -2933,7 +2648,7 @@ const ent = animF.get(hex);
 if (ent.kf && ent.lastFeedTs !== f.ts) {
 ent.lastFeedTs = f.ts;
 const innov = ent.kf.update(f.lat, f.lon, f.heading, f.spd_kmh);
-recordJitter(innov)
+recordInnovation(innov)
 }
 const now = Date.now();
 const [nVN, nVE] = headingSpeedToVel(to.lat, to.heading ?? 0, f
@@ -3281,8 +2996,7 @@ maxLon: Math.max(o, r)
  ladd, gliders, maxage=14400s) and the viewport bbox.
  2. Try the data-cloud FR24 host; if useProxy is on,
 also try allorigins + isomorphic-git CORS proxies.
- 3. On the first valid JSON response, snapshot the raw text into
-lastBlobInfo {bytes, text, tRx} so computeSNRblob() can score it.
+ 3. Parse the first valid JSON response.
 Returns the parsed data object, or throws. */
 async function fetchFR24(bounds, useProxy) {
 const params = new URLSearchParams({
@@ -3328,12 +3042,6 @@ data = JSON.parse(text)
 data = null
 }
 if (data && "object" == typeof data) {
-lastBlobInfo = {
-bytes: text.length,
-text,
-tRx: Date.now()
-};
-
 
 return data
 }
@@ -3923,7 +3631,7 @@ let geoBusy = !1;
 refresh tables (uIT)
  6. if the RC switch is on, batch uDBC + uFGBC under geoBusy
  7. cAFD → fill missing AGL for drones, then re-uMAT/uIT
- 8. syncCount++, logJitterEntropy(), runQuantumChecks() (the T∆R-Q
+ 8. syncCount++, logInnovationEntropy(), updateFilterDiagnostics()
 anomaly pipeline). */
 async function refresh() {
 let e;
@@ -3961,8 +3669,8 @@ cAFD(a.flights).then(() => {
 uMAT(), uIT(a.flights)
 });
 syncCount++;
-logJitterEntropy();
-runQuantumChecks(a.flights)
+logInnovationEntropy();
+updateFilterDiagnostics()
 }
 
 /* startAutoUpdate() — (re)start the 3-second refresh interval.Clears
@@ -4098,7 +3806,7 @@ console.log(
 "color:#ffffff;background:#000;font-weight:bold;font-size:14px"
 );
 if (badge) badge.classList.add("show");
-if (logo) logo.classList.add("quantum-active");
+if (logo) logo.classList.add("ladd-active");
 syncLADD().then(ok => {
 if (ok) {
 console.log("%c T∆R ✓ LADD mode online — " + laddHexSet
@@ -4121,7 +3829,7 @@ uMAT()
 console.log("%c T∆R LADD MODE DEACTIVATED",
 "color:#888;font-weight:bold");
 if (badge) badge.classList.remove("show");
-if (logo) logo.classList.remove("quantum-active");
+if (logo) logo.classList.remove("ladd-active");
 restyleAll();
 uMAT()
 }
